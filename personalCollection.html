@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crate: my music collection</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+const v=n=>`rgb(var(--${n}) / <alpha-value>)`;
+tailwind.config={theme:{extend:{colors:{bg:v('bg'),panel:v('panel'),line:v('line'),ink:v('ink'),mute:v('mute'),accent:v('accent')},fontFamily:{sans:['"Bricolage Grotesque"','system-ui','sans-serif']}}}};
+</script>
+<style>
+:root{color-scheme:dark;--bg:20 20 23;--panel:30 30 34;--line:54 54 61;--ink:244 244 245;--mute:161 161 170;--accent:245 180 65}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:246 246 247;--panel:255 255 255;--line:218 218 223;--ink:24 24 27;--mute:92 92 102;--accent:160 90 0}}
+.in{width:100%;background:rgb(var(--bg));border:1px solid rgb(var(--line));border-radius:8px;padding:8px 10px;font-size:14px}
+.btn{border:1px solid rgb(var(--line));border-radius:8px;padding:8px 14px;font-size:14px;font-weight:600}
+.btn:hover{border-color:rgb(var(--accent))}
+.pri{background:rgb(var(--accent));border-color:rgb(var(--accent));color:rgb(var(--bg))}
+:focus-visible{outline:2px solid rgb(var(--accent));outline-offset:2px}
+.disc{transition:transform .3s}.card:hover .disc{transform:translateX(16%)}
+@media(prefers-reduced-motion:reduce){.disc{transition:none}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.25.6/babel.min.js"></script>
+</head>
+<body class="bg-bg text-ink font-sans">
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const {useState,useEffect,useRef}=React;
+const CURRENCY='USD', KEY='crate.collection.v1';
+const FORMATS=['Vinyl','CD','DVD'];
+const GRADES=['M','NM','VG+','VG','G+','G','F','P'];
+const money=n=>new Intl.NumberFormat(undefined,{style:'currency',currency:CURRENCY}).format(n||0);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const blank={title:'',artist:'',format:'Vinyl',year:'',genre:'',label:'',media:'NM',sleeve:'NM',price:'',value:'',notes:'',cover:''};
+const clean=x=>{const o={...blank};Object.keys(blank).forEach(k=>{if(x[k]!=null)o[k]=String(x[k])});
+  if(!FORMATS.includes(o.format))o.format='CD';
+  return {...o,id:String(x.id||uid()),added:Number(x.added)||Date.now(),sample:!!x.sample}};
+
+const SAMPLES=[
+ ['Kind of Blue','Miles Davis','Vinyl',1959,'Jazz','Columbia','VG+','VG',28,45],
+ ['Rumours','Fleetwood Mac','Vinyl',1977,'Rock','Warner Bros.','NM','VG+',22,35],
+ ['OK Computer','Radiohead','CD',1997,'Alternative Rock','Parlophone','NM','NM',12,10],
+ ['Discovery','Daft Punk','CD',2001,'Electronic','Virgin','VG+','VG+',9,11],
+ ['Stop Making Sense','Talking Heads','DVD',1999,'New Wave','Palm Pictures','NM','VG+',15,24],
+ ['Live at Pompeii','Pink Floyd','DVD',2003,'Progressive Rock','Universal','VG','VG',11,14]
+].map((r,i)=>clean({id:'s'+i,title:r[0],artist:r[1],format:r[2],year:r[3],genre:r[4],label:r[5],media:r[6],sleeve:r[7],price:r[8],value:r[9],notes:'Sample entry. Values are illustrative.',added:Date.now()-i*1000,sample:true}));
+
+function load(){
+  try{const raw=localStorage.getItem(KEY);return {items:raw===null?SAMPLES:JSON.parse(raw).map(clean),ok:true}}
+  catch(e){return {items:[],ok:false}}
+}
+
+function Cover({it,disc}){
+  const [bad,setBad]=useState(false);
+  useEffect(()=>setBad(false),[it.cover]);
+  const hue=[...it.title].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360;
+  return <div className="relative aspect-square w-full">
+    {disc&&<div className="disc absolute inset-[3%] rounded-full" style={{background:it.format==='Vinyl'?'radial-gradient(circle,#f5b441 0 14%,#0c0c0d 15% 45%,#2a2a2e 46%,#0c0c0d 48% 100%)':'conic-gradient(#ddd,#9ab,#dcb,#aba,#ddd)'}}/>}
+    <div className="absolute inset-0 overflow-hidden rounded-md border border-line">
+      {it.cover&&!bad
+        ?<img src={it.cover} alt="" loading="lazy" onError={()=>setBad(true)} className="h-full w-full object-cover"/>
+        :<div className="h-full w-full flex items-end p-[8%] text-white font-extrabold leading-none overflow-hidden" style={{background:`hsl(${hue} 35% 30%)`,fontSize:'clamp(8px,2.2vw,22px)'}}>{it.title}</div>}
+    </div>
+  </div>
+}
+
+function Modal({title,onClose,children,side}){
+  useEffect(()=>{const f=e=>e.key==='Escape'&&onClose();addEventListener('keydown',f);return()=>removeEventListener('keydown',f)},[onClose]);
+  return <div className={`fixed inset-0 z-20 bg-black/70 flex ${side?'justify-end':'items-end sm:items-center justify-center sm:p-4'}`} onMouseDown={e=>e.target===e.currentTarget&&onClose()}>
+    <div role="dialog" aria-modal="true" aria-label={title} className={`bg-panel border border-line overflow-y-auto w-full p-5 ${side?'max-w-md h-full':'max-w-2xl max-h-[92vh] rounded-t-2xl sm:rounded-2xl'}`}>
+      <div className="flex justify-between items-center mb-4"><h2 className="text-xl font-bold">{title}</h2><button className="btn" onClick={onClose}>Close</button></div>
+      {children}
+    </div>
+  </div>
+}
+
+function Field({label,value,onChange,options,area,wide,...p}){
+  return <label className={`block text-sm text-mute ${wide?'col-span-2':''}`}>{label}
+    {options?<select className="in text-ink mt-1" value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o}>{o}</option>)}</select>
+    :area?<textarea className="in text-ink mt-1" rows="3" value={value} onChange={e=>onChange(e.target.value)}/>
+    :<input className="in text-ink mt-1" value={value} onChange={e=>onChange(e.target.value)} {...p}/>}
+  </label>
+}
+
+function ItemForm({initial,onSave}){
+  const [f,setF]=useState(initial);
+  const field=(k,label,p)=><Field label={label} value={f[k]} onChange={x=>setF(s=>({...s,[k]:x}))} {...p}/>;
+  const num={type:'number',min:0,step:'0.01'};
+  return <form className="grid grid-cols-2 gap-3" onSubmit={e=>{e.preventDefault();if(f.title.trim()&&f.artist.trim())onSave(f)}}>
+    {field('title','Title',{required:true,wide:true})}
+    {field('artist','Artist',{required:true,wide:true})}
+    {field('format','Format',{options:FORMATS})}
+    {field('year','Release year',{type:'number',min:1880,max:2100})}
+    {field('genre','Genre')}
+    {field('label','Label')}
+    {field('media','Media condition',{options:GRADES})}
+    {field('sleeve','Sleeve condition',{options:GRADES})}
+    {field('price',`Purchase price (${CURRENCY})`,num)}
+    {field('value',`Estimated value (${CURRENCY})`,num)}
+    {field('cover','Cover image URL',{wide:true,type:'url'})}
+    {field('notes','Personal notes',{area:true,wide:true})}
+    <button className="btn pri col-span-2">Save to collection</button>
+  </form>
+}
+
+const mb=async path=>{const r=await fetch('https://musicbrainz.org/ws/2/'+path);if(!r.ok)throw new Error(r.status);return r.json()};
+
+function Search({query,onPick,onManual}){
+  const [q,setQ]=useState(query),[res,setRes]=useState(null),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
+  const last=useRef(0),started=useRef(false);
+  async function run(){
+    const s=q.trim();if(!s||busy)return;
+    if(Date.now()-last.current<1100){setMsg('Wait a second between searches.');return}
+    last.current=Date.now();setBusy(true);setMsg('Searching MusicBrainz…');setRes(null);
+    const words=s.replace(/[+\-!(){}\[\]^"~*?:\\\/&|]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.toLowerCase());
+    const lucene=/^\d{8,14}$/.test(s)?`barcode:${s}`:words.map(w=>`(release:${w} OR artist:${w})`).join(' AND ');
+    try{const d=await mb(`release/?fmt=json&limit=15&query=${encodeURIComponent(lucene)}`);
+      setRes(d.releases);setMsg(d.releases.length?'':'No matches. Try fewer words, or enter it manually.');
+    }catch(e){setMsg('MusicBrainz is unavailable or rate-limiting. Try again shortly, or enter it manually.')}
+    setBusy(false);
+  }
+  useEffect(()=>{if(query&&!started.current){started.current=true;run()}},[]);
+  async function pick(r){
+    setBusy(true);setMsg('Fetching details…');
+    const media=(r.media||[]).map(m=>m.format||'').join(' ');
+    const item={...blank,title:r.title,artist:(r['artist-credit']||[]).map(a=>a.name+(a.joinphrase||'')).join(''),
+      format:/vinyl/i.test(media)?'Vinyl':/dvd/i.test(media)?'DVD':'CD',year:(r.date||'').slice(0,4),
+      label:r['label-info']?.[0]?.label?.name||'',cover:`https://coverartarchive.org/release/${r.id}/front-500`};
+    try{await new Promise(ok=>setTimeout(ok,1100));
+      const g=await mb(`release-group/${r['release-group'].id}?inc=genres&fmt=json`);
+      const top=(g.genres||[]).sort((a,b)=>b.count-a.count)[0];
+      if(top)item.genre=top.name.replace(/\b\w/g,c=>c.toUpperCase());
+    }catch(e){}
+    onPick(item);
+  }
+  return <div>
+    <form className="flex gap-2" onSubmit={e=>{e.preventDefault();run()}}>
+      <input autoFocus className="in" value={q} onChange={e=>setQ(e.target.value)} placeholder="Artist, title, or barcode"/>
+      <button className="btn pri" disabled={busy}>Search</button>
+    </form>
+    <p className="text-sm text-mute my-3" aria-live="polite">{msg}</p>
+    {res?.map(r=><button key={r.id} disabled={busy} onClick={()=>pick(r)} className="flex w-full gap-3 p-2 text-left rounded-lg hover:bg-line/50">
+      <div className="w-14 shrink-0"><Cover it={{title:r.title,cover:`https://coverartarchive.org/release/${r.id}/front-250`}}/></div>
+      <div className="min-w-0"><div className="font-semibold truncate">{r.title}</div>
+        <div className="text-sm text-mute">{r['artist-credit']?.map(a=>a.name).join(', ')}</div>
+        <div className="text-xs text-mute">{[r.date?.slice(0,4),r.media?.map(m=>m.format).filter(Boolean).join(' + '),r.country,r['label-info']?.[0]?.label?.name].filter(Boolean).join(', ')}</div></div>
+    </button>)}
+    <button className="btn mt-3" onClick={()=>onManual({...blank,title:q})}>Enter manually</button>
+  </div>
+}
+
+function Detail({it,onPatch,onEdit,onDelete}){
+  const [value,setValue]=useState(it.value),[notes,setNotes]=useState(it.notes);
+  return <div>
+    <div className="max-w-[16rem] mx-auto mb-4"><Cover it={it}/></div>
+    <h3 className="text-2xl font-extrabold">{it.title}</h3><p className="text-mute mb-4">{it.artist}</p>
+    <dl className="grid grid-cols-2 gap-3 text-sm mb-4">
+      {[['Format',it.format],['Year',it.year],['Genre',it.genre],['Label',it.label],['Media',it.media],['Sleeve',it.sleeve],['Paid',it.price!==''?money(+it.price):''],['Added',new Date(it.added).toLocaleDateString()]].map(([k,x])=><div key={k}><dt className="text-mute">{k}</dt><dd className="font-semibold">{x||'Not set'}</dd></div>)}
+    </dl>
+    <div className="grid grid-cols-2 gap-3">
+      <Field wide label={`Estimated value (${CURRENCY})`} type="number" min="0" step="0.01" value={value} onChange={setValue}/>
+      <Field wide area label="Personal notes" value={notes} onChange={setNotes}/>
+      <button className="btn pri col-span-2" onClick={()=>onPatch({...it,value,notes})}>Save value and notes</button>
+      <button className="btn" onClick={onEdit}>Edit all fields</button>
+      <button className="btn text-red-500" onClick={onDelete}>Delete</button>
+    </div>
+  </div>
+}
+
+function App(){
+  const [boot]=useState(load);
+  const [items,setItems]=useState(boot.items),[canSave,setCanSave]=useState(boot.ok);
+  const [modal,setModal]=useState(null),[toast,setToast]=useState(null),[quick,setQuick]=useState('');
+  const [q,setQ]=useState(''),[format,setFormat]=useState('All'),[genre,setGenre]=useState('All'),[cond,setCond]=useState('All');
+  const [sort,setSort]=useState('added'),[view,setView]=useState('grid');
+  const file=useRef();
+  const notify=(text,undo)=>setToast({text,undo,id:uid()});
+  useEffect(()=>{if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){notify('Could not save. Browser storage is full or blocked.')}},[items,canSave]);
+  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),5000);return()=>clearTimeout(t)},[toast]);
+  const close=()=>setModal(null);
+  const save=f=>{
+    const exists=items.some(i=>i.id===f.id);const it=clean({...f,sample:false});
+    setItems(a=>exists?a.map(i=>i.id===it.id?it:i):[it,...a]);
+    close();notify(`${exists?'Updated':'Added'} “${it.title}”`);
+  };
+  const remove=(gone,text)=>{
+    setItems(a=>a.filter(i=>!gone.some(g=>g.id===i.id)));close();
+    notify(text,()=>{setItems(a=>[...gone,...a]);setToast(null)});
+  };
+  const download=(name,text,type)=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);notify(`Exported ${name}`);
+  };
+  const csv=()=>{
+    const cols=Object.keys(blank);
+    const cell=x=>`"${String(x).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`;
+    download('collection.csv','\ufeff'+[cols,...items.map(i=>cols.map(c=>i[c]))].map(r=>r.map(cell).join(',')).join('\n'),'text/csv');
+  };
+  const importJson=async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{const data=JSON.parse(await f.text());
+      if(!Array.isArray(data)||!data.every(x=>x&&x.title&&x.artist))throw 0;
+      const incoming=data.map(clean),ids=new Set(incoming.map(i=>i.id));
+      setItems(a=>[...incoming,...a.filter(i=>!ids.has(i.id))]);setCanSave(true);notify(`Imported ${incoming.length} items`);
+    }catch(err){notify('Import failed. Choose a JSON backup exported from this app.')}
+  };
+
+  const needle=q.toLowerCase();
+  const shown=items.filter(i=>(!needle||[i.title,i.artist,i.label].join(' ').toLowerCase().includes(needle))
+    &&(format==='All'||i.format===format)&&(genre==='All'||i.genre===genre)&&(cond==='All'||i.media===cond))
+    .sort({added:(a,b)=>b.added-a.added,artist:(a,b)=>a.artist.localeCompare(b.artist),year:(a,b)=>(+b.year||0)-(+a.year||0),value:(a,b)=>(+b.value||0)-(+a.value||0)}[sort]);
+  const sum=k=>items.reduce((s,i)=>s+(+i[k]||0),0);
+  const gain=items.reduce((s,i)=>i.price!==''&&i.value!==''?s+(i.value-i.price):s,0);
+  const genres=['All',...[...new Set(items.map(i=>i.genre).filter(Boolean))].sort()];
+  const samples=items.filter(i=>i.sample);
+  const open=i=>setModal({type:'detail',id:i.id});
+  const current=items.find(i=>i.id===modal?.id);
+  const select=(label,value,set,opts)=><select aria-label={label} className="in !w-auto" value={value} onChange={e=>set(e.target.value)}>{opts.map(o=>Array.isArray(o)?<option key={o[0]} value={o[0]}>{o[1]}</option>:<option key={o} value={o}>{o==='All'?`All ${label}`:o}</option>)}</select>;
+
+  return <main className="max-w-6xl mx-auto p-4 sm:p-8">
+    <header className="flex flex-wrap items-center gap-3 mb-6">
+      <h1 className="text-4xl font-extrabold tracking-tight mr-auto">Crate</h1>
+      <form className="flex gap-2 w-full sm:w-auto" onSubmit={e=>{e.preventDefault();setModal({type:'search'})}}>
+        <input className="in sm:!w-72" value={quick} onChange={e=>setQuick(e.target.value)} placeholder="Find a release to add"/>
+        <button className="btn pri">Search</button>
+      </form>
+      <button className="btn" onClick={()=>setModal({type:'form',item:blank})}>Manual entry</button>
+    </header>
+
+    {!canSave&&<p role="alert" className="border border-red-500 rounded-lg p-3 mb-4 text-sm">Saved data could not be read, so saving is paused to protect it. Import a JSON backup to resume.</p>}
+
+    <section className="grid grid-cols-2 md:grid-cols-5 gap-4 bg-panel border border-line rounded-xl p-4 mb-4">
+      {[['Total items',items.length,FORMATS.map(f=>`${items.filter(i=>i.format===f).length} ${f}`).join(', ')],['Total spent',money(sum('price'))],['Collection value',money(sum('value'))],['Net gain or loss',(gain>0?'+':'')+money(gain),'Items with price and value',gain<0?'text-red-500':'text-emerald-500']].map(([k,x,sub,c],n)=>
+        <div key={k} className={n?'':'col-span-2'}><div className="text-sm text-mute">{k}</div><div className={`text-2xl font-bold tabular-nums ${c||''}`}>{x}</div>{sub&&<div className="text-xs text-mute">{sub}</div>}</div>)}
+    </section>
+
+    {samples.length>0&&<div className="flex flex-wrap items-center justify-between gap-2 text-sm text-mute mb-4"><span>You’re viewing {samples.length} sample entries.</span><button className="btn" onClick={()=>remove(samples,'Sample entries cleared')}>Clear samples</button></div>}
+
+    <div className="flex flex-wrap gap-2 mb-3">
+      <input type="search" className="in sm:!w-72" value={q} onChange={e=>setQ(e.target.value)} placeholder="Search your artists, titles, labels"/>
+      {select('genres',genre,setGenre,genres)}
+      {select('conditions',cond,setCond,['All',...GRADES])}
+      {select('Sort by',sort,setSort,[['added','Recently added'],['artist','Artist A–Z'],['year','Newest year'],['value','Highest value']])}
+    </div>
+    <div className="flex flex-wrap gap-2 justify-between mb-5">
+      <div className="flex gap-1">{['All',...FORMATS].map(f=><button key={f} aria-pressed={format===f} onClick={()=>setFormat(f)} className={`btn !rounded-full ${format===f?'pri':''}`}>{f}</button>)}</div>
+      <div className="flex gap-1">{['grid','list'].map(x=><button key={x} aria-pressed={view===x} onClick={()=>setView(x)} className={`btn capitalize ${view===x?'pri':''}`}>{x}</button>)}</div>
+    </div>
+
+    {!shown.length?<div className="text-center border border-dashed border-line rounded-xl py-16 px-4">
+        <h2 className="text-xl font-bold">{items.length?'Nothing matches those filters':'Your crate is empty'}</h2>
+        <p className="text-mute my-2">{items.length?'Change your search or reset the filters.':'Search for a release above, enter one manually, or import a backup.'}</p>
+        {items.length>0&&<button className="btn" onClick={()=>{setQ('');setFormat('All');setGenre('All');setCond('All')}}>Reset filters</button>}
+      </div>
+    :view==='grid'?<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-7">
+        {shown.map(i=><button key={i.id} onClick={()=>open(i)} className="card text-left min-w-0">
+          <Cover it={i} disc/>
+          <div className="font-bold truncate mt-2">{i.title}</div><div className="text-sm text-mute truncate">{i.artist}</div>
+          <div className="flex justify-between text-xs text-mute"><span>{i.format} {i.year}</span><span className="text-accent font-bold">{i.value!==''&&money(+i.value)}</span></div>
+        </button>)}
+      </div>
+    :<div className="overflow-x-auto border border-line rounded-xl bg-panel"><table className="w-full text-sm text-left">
+        <thead className="text-mute"><tr>{['Artist and title','Format','Year','Label','Media / sleeve','Paid','Value'].map(h=><th key={h} className="p-3 font-semibold whitespace-nowrap">{h}</th>)}</tr></thead>
+        <tbody>{shown.map(i=><tr key={i.id} onClick={()=>open(i)} className="border-t border-line cursor-pointer hover:bg-line/40">
+          <td className="p-3 min-w-[14rem]"><button className="text-left"><b>{i.title}</b><div className="text-mute">{i.artist}</div></button></td>
+          {[i.format,i.year,i.label,`${i.media} / ${i.sleeve}`,i.price!==''&&money(+i.price),i.value!==''&&money(+i.value)].map((c,n)=><td key={n} className="p-3 whitespace-nowrap tabular-nums">{c}</td>)}
+        </tr>)}</tbody>
+      </table></div>}
+
+    <footer className="flex flex-wrap gap-2 mt-10 pt-5 border-t border-line">
+      <button className="btn" onClick={()=>download('collection.json',JSON.stringify(items,null,2),'application/json')}>Export JSON</button>
+      <button className="btn" onClick={csv}>Export CSV</button>
+      <button className="btn" onClick={()=>file.current.click()}>Import JSON</button>
+      <input ref={file} type="file" accept=".json,application/json" hidden onChange={importJson}/>
+      {items.length>0&&<button className="btn text-red-500 ml-auto" onClick={()=>remove(items,'Collection cleared')}>Clear all</button>}
+    </footer>
+
+    {modal?.type==='search'&&<Modal title="Add a release" onClose={close}><Search query={quick} onPick={item=>setModal({type:'form',item})} onManual={item=>setModal({type:'form',item})}/></Modal>}
+    {modal?.type==='form'&&<Modal title={modal.item.id?'Edit release':'New release'} onClose={close}><ItemForm initial={modal.item} onSave={save}/></Modal>}
+    {modal?.type==='detail'&&current&&<Modal side title="Release details" onClose={close}><Detail key={current.id} it={current}
+      onPatch={f=>{setItems(a=>a.map(i=>i.id===f.id?clean(f):i));notify('Value and notes saved')}}
+      onEdit={()=>setModal({type:'form',item:current})} onDelete={()=>remove([current],`Deleted “${current.title}”`)}/></Modal>}
+
+    {toast&&<div role="status" className="fixed z-30 bottom-4 left-4 right-4 sm:left-auto flex items-center gap-3 bg-panel border border-accent rounded-lg px-4 py-3 shadow-xl">
+      <span className="mr-auto">{toast.text}</span>{toast.undo&&<button className="btn" onClick={toast.undo}>Undo</button>}
+    </div>}
+  </main>
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
