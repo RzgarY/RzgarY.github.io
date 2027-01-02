@@ -117,7 +117,7 @@ canvas{border-radius:0}#view{position:fixed;inset:0}
 #arcrush,#arcbar{top:calc(var(--mini) + 22px + env(safe-area-inset-top,0px))}
 body.hw #arcgo{display:none!important}
 </style></head><body>
-<div id="view"><canvas id="road"></canvas><div id="hud"></div><div id="msg"></div><canvas id="map" onclick="this.classList.toggle('big')"></canvas></div>
+<div id="view"><canvas id="road"></canvas><div id="hud"></div><div id="msg"></div><canvas id="map"></canvas></div>
 <canvas id="dash"></canvas>
 <div id="top"><button id="cam" aria-label="Kamera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
 <div id="menu" hidden><button id="snd">Ses kapalı</button><button id="rst">Sıfırla</button><button id="esp">ESP açık</button></div>
@@ -157,6 +157,31 @@ body.hw #arcgo{display:none!important}
 #arcshop#arcshop article{max-width:none;text-align:left}
 #arcshop#arcshop>button{position:sticky;bottom:0;max-width:360px;margin-top:8px}
 #acts #horn{right:16px;bottom:208px;width:58px;height:58px;border-color:#ffd23f;font-size:13px}#acts #horn:active{background:#ffd23f;color:#111}
+<<<<<<< HEAD
+/* phone HUD, GTA SA layout */
+:root{--mini:clamp(92px,28vmin,210px);--spd:clamp(92px,28vmin,150px)}
+#dyno{display:none}
+#map:not(.big){left:calc(10px + env(safe-area-inset-left,0px));right:auto}
+#dash{left:auto;transform:none;bottom:auto;right:calc(10px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));width:var(--spd);height:var(--spd)}
+#top{left:auto;right:calc(var(--spd) + 18px + env(safe-area-inset-right,0px))}
+#arcbar{top:calc(var(--spd) + 16px + env(safe-area-inset-top,0px))}
+#arcgo{top:auto;bottom:calc(158px + env(safe-area-inset-bottom,0px));right:calc(106px + env(safe-area-inset-right,0px));width:56px;height:56px}
+#arcgo:not(.on){display:none}
+@media(orientation:landscape){#acts #horn{right:18px;bottom:144px;width:52px;height:52px}#acts #nos{right:172px;bottom:4px}#acts #up{right:238px;bottom:60px}#acts #dn{right:238px;bottom:4px}}
+#top{display:none}
+#tm{overflow:hidden;padding:0}
+#pm{position:absolute;inset:0;width:100%;height:100%;border-radius:0;touch-action:none}
+#tm section{position:absolute;inset:0;width:auto;margin:0;display:grid;grid-template:auto 1fr auto/repeat(4,minmax(0,170px));justify-content:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px));pointer-events:none}
+#tm header{grid-column:1/-1;background:#0f141cdd;border-radius:10px}
+#tm section button{grid-row:3;text-align:center;pointer-events:auto}
+#tm.mapon section button{visibility:hidden}
+#mbar{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:max-content;max-width:94%;padding:10px 14px;border-radius:10px;background:#0f141ce6;text-align:center;white-space:pre-line}
+#tm.mapon #mbar{display:block}
+#po{flex-direction:row!important;flex-wrap:wrap;align-content:safe center;gap:10px!important}
+#po h2{width:100%;text-align:center}
+#po .set{width:min(100%,620px);grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+=======
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
 </style>
 <div id="garage"><canvas id="eng" aria-label="3D motor, döndürmek için sürükle"></canvas><div id="veh" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:6px"></div><div id="gstat"><div id="gnum"></div><canvas id="gdyno"></canvas><div id="gwarn"></div></div><div id="opts"></div><button id="go">Motoru tak ve sür</button><div style="font-size:11px;color:var(--mute);text-align:center">Vehicle models: <a href="https://sketchfab.com/3d-models/free-low-poly-vehicles-pack-cb7640039e7a40679a53be705ebff50e" target="_blank" rel="noopener" style="color:inherit">Free Low Poly Vehicles Pack</a> by <a href="https://sketchfab.com/rgsdev" target="_blank" rel="noopener" style="color:inherit">RgsDev</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a> (resized, recoloured)</div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -635,6 +660,80 @@ const load = (s) =>
     i.src = s;
   });
 (async () => {
+  // ===== Graphics quality and culling helpers =====
+  const GFX = (() => {
+    let n; try { n = localStorage.getItem('gfx'); } catch (e) {}
+    const all = {
+      low: { view: 300, shadow: 0, detail: 130, tree: 50, car: 55, lod: 300, seen: 170, peds: 60, grass: 34 },
+      med: { view: 430, shadow: 1024, detail: 200, tree: 100, car: 85, lod: 360, seen: 260, peds: 90, grass: 40 },
+      high: { view: 900, shadow: 2048, detail: 450, tree: 260, car: 160, lod: 450, seen: 300, peds: 110, grass: 48 },
+    };
+    if (!all[n]) n = matchMedia('(pointer:coarse)').matches ? 'low' : 'high';
+    return { name: n, ...all[n] };
+  })();
+  const LODS = [];
+  // one InstancedMesh per map cell, with real bounds, so off-screen and far cells are skipped
+  function cellInst(sc, geo, mat, items, size, min = 0, max = 1e9) {
+    const T = THREE, cells = new Map(), p = new T.Vector3();
+    for (const it of items) {
+      p.setFromMatrixPosition(it.m);
+      const k = Math.floor(p.x / size) + ',' + Math.floor(p.z / size);
+      (cells.get(k) || cells.set(k, []).get(k)).push(it);
+    }
+    if (!geo.boundingSphere) geo.computeBoundingSphere();
+    const reach = geo.boundingSphere.radius + geo.boundingSphere.center.length();
+    for (const [k, list] of cells) {
+      const g = new T.BufferGeometry(), box = new T.Box3();
+      for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]); // shared, not copied
+      g.setIndex(geo.index);
+      let big = 0;
+      for (const it of list) { box.expandByPoint(p.setFromMatrixPosition(it.m)); big = Math.max(big, it.m.getMaxScaleOnAxis()); }
+      g.boundingSphere = box.getBoundingSphere(new T.Sphere());
+      g.boundingSphere.radius += reach * big;
+      const o = new T.InstancedMesh(g, mat, list.length);
+      list.forEach((it, i) => { o.setMatrixAt(i, it.m); if (it.c) o.setColorAt(i, it.c); });
+      o.matrixAutoUpdate = false;
+      o.frustumCulled = true; // r128 switches this off for instanced meshes
+      sc.add(o);
+      const [i, j] = k.split(',');
+      LODS.push({ o, x: (+i + 0.5) * size, z: (+j + 0.5) * size, h: size / 2, min, max });
+    }
+  }
+  function lodUpdate(x, z) {
+    for (const l of LODS) {
+      const d = Math.hypot(Math.max(0, Math.abs(x - l.x) - l.h), Math.max(0, Math.abs(z - l.z) - l.h));
+      l.o.visible = d >= l.min && d < l.max;
+    }
+  }
+  // many small static meshes -> one mesh per material
+  function fuse(root, bake) {
+    const T = THREE, by = new Map();
+    for (const o of [...root.children]) {
+      const m = o.material;
+      if (!o.isMesh || o.isInstancedMesh || o.children.length || Array.isArray(m)) continue;
+      const plain = bake && !m.map && !m.transparent && m.side === 0,
+        key = plain ? m.type : bake && m.map ? m.type + m.map.uuid + m.transparent + m.color.getHex() : m.uuid;
+      let e = by.get(key);
+      if (!e) by.set(key, (e = { m: plain ? new T[m.type]({ vertexColors: true }) : m, p: [], n: [], u: [], c: [] }));
+      o.updateMatrix();
+      const a = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix).attributes;
+      for (let i = 0; i < a.position.count; i++) {
+        e.p.push(a.position.getX(i), a.position.getY(i), a.position.getZ(i));
+        e.n.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i));
+        e.u.push(a.uv ? a.uv.getX(i) : 0, a.uv ? a.uv.getY(i) : 0);
+        if (plain) e.c.push(m.color.r, m.color.g, m.color.b);
+      }
+      root.remove(o);
+    }
+    for (const e of by.values()) {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(e.p, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(e.n, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute(e.u, 2));
+      if (e.c.length) g.setAttribute('color', new T.Float32BufferAttribute(e.c, 3));
+      root.add(new T.Mesh(g, e.m));
+    }
+  }
   const $ = (i) => document.getElementById(i),
     cl = (v, a, b) => Math.max(a, Math.min(b, v));
   const G = [3.6, 2.19, 1.54, 1.21, 1, 0.82],
@@ -1190,8 +1289,14 @@ const load = (s) =>
       halos(lamps.flatMap((q) => [q[0], q[2] + 5.8, q[1]]), NL.bulb);
       // traffic lights: pole, arm, three lenses, halo and a tinted patch of road
       const dark = new T.MeshLambertMaterial({ color: 0x22262c });
+<<<<<<< HEAD
+      const tl = new T.Group(); t.sc.add(tl);
+      const part = (geo, mat, x, y, z, ry) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.y = ry || 0; tl.add(o); };
+      const lens = new T.OctahedronGeometry(0.2), colors = [0xff2a1a, 0xffb020, 0x2cff6a], spots = [[], []], pts = [[[], [], []], [[], [], []]];
+=======
       const part = (geo, mat, x, y, z, ry) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.y = ry || 0; t.sc.add(o); };
       const lens = new T.SphereGeometry(0.17, 8, 6), colors = [0xff2a1a, 0xffb020, 0x2cff6a], spots = [[], []], pts = [[[], [], []], [[], [], []]];
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
       for (const n of lights)
         for (const k of n.n) {
           const th = Math.atan2(ND[k].x - n.x, n.z - ND[k].z), a = axis(th), fx = Math.sin(th), fz = -Math.cos(th),
@@ -1212,13 +1317,23 @@ const load = (s) =>
         pools(spots[a], 7, road);
         NL.sig.push({ heads, road });
       }
+<<<<<<< HEAD
+      fuse(tl);
     }
+    NL.lamp.visible = NL.bulb.visible = NL.beam.visible = night > 0.01;
+=======
+    }
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
     NL.lamp.opacity = night * 0.7; NL.bulb.opacity = night; NL.beam.opacity = night * 0.55;
     const ph = phase(), amber = gt % 9 > 7.5;
     NL.sig.forEach((g, a) => {
       const on = ph === a ? (amber ? 1 : 2) : 0;
       g.heads.forEach((h, i) => { h.h.visible = i === on; h.m.color.set(h.c).multiplyScalar(i === on ? 1 : 0.18); });
+<<<<<<< HEAD
+      g.road.color.set(g.heads[on].c); g.road.opacity = night * 0.4; g.road.visible = night > 0.01;
+=======
       g.road.color.set(g.heads[on].c); g.road.opacity = night * 0.4;
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
     });
     // head and tail lights on every car
     const lit = (m, len, w, brake) => {
@@ -1256,13 +1371,21 @@ const load = (s) =>
     });
   }
   function sunShadow(t) {
+<<<<<<< HEAD
+    if (!GFX.shadow) return;
+=======
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
     if (!t.sun) {
       const T = THREE, sun = (t.sun = t.sc.children.find((l) => l.isDirectionalLight)), c = sun.shadow.camera;
       t.ren.shadowMap.enabled = true;
       t.ren.shadowMap.type = T.PCFShadowMap;
       sun.castShadow = true;
       c.left = c.bottom = -45; c.right = c.top = 45; c.near = 1; c.far = 260;
+<<<<<<< HEAD
+      const res = GFX.shadow;
+=======
       const res = matchMedia('(pointer:coarse)').matches ? 1024 : 2048;
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
       sun.shadow.mapSize.set(res, res);
       sun.shadow.bias = -0.0004;
       sun.shadow.normalBias = 0.05;
@@ -2024,6 +2147,41 @@ m 199,824 250,872`;
     const id = new Map(nodes.map((n, i) => [n, i]));
     nodes.forEach((n, i) => n.e.forEach((m) => ND[i].n.add(id.get(m))));
   }
+  // GPS: one shortest-path pass from the waypoint, then every node knows its next step, so rerouting is free
+  function gpsPath() {
+    const W = window.WP;
+    gpsPath.len = 0;
+    if (!W) return null;
+    const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    if (W !== gpsPath.w) {
+      gpsPath.w = W;
+      let g = 0, best = 1e9;
+      ND.forEach((q, i) => { if (q.n.size && gap(q, W) < best) { best = gap(q, W); g = i; } });
+      const D = (gpsPath.D = new Array(ND.length).fill(1e9)), next = (gpsPath.next = new Array(ND.length).fill(-1)), Q = [g];
+      gpsPath.g = g;
+      D[g] = 0;
+      for (let h = 0; h < Q.length; h++) {
+        const i = Q[h];
+        for (const j of ND[i].n) {
+          const d = D[i] + gap(ND[i], ND[j]);
+          if (d < D[j] - 0.01) { D[j] = d; next[j] = i; Q.push(j); }
+        }
+      }
+    }
+    if (gap(ND[gpsPath.g], S) < 12) { window.WP = null; return null; } // arrived at the closest road point
+    let at = -1, best = 1e9;
+    ND.forEach((q, i) => { // height keeps the start off bridges overhead
+      const d = gpsPath.D[i] < 1e9 ? Math.hypot(q.x - S.x, q.z - S.z, (q.y - S.y) * 3) : 1e9;
+      if (d < best) { best = d; at = i; }
+    });
+    const n = gpsPath.next[at];
+    if (n >= 0 && gap(S, ND[n]) < gap(ND[at], ND[n])) at = n; // don't point back to a node already passed
+    const pts = [S];
+    for (let i = at; i >= 0; i = gpsPath.next[i]) pts.push(ND[i]);
+    pts.push(W);
+    for (let i = 1; i < pts.length; i++) gpsPath.len += gap(pts[i - 1], pts[i]);
+    return pts;
+  }
   const RD = roads.map((r) => ({ t: r.t, w: r.w, p: r.id.map((n) => [n.x, n.z, n.h]) })),
     low = (r) => r.t === 's' || r.t === 'a';
   const ring = roads.find((r) => r.t === 'h').id,
@@ -2539,7 +2697,7 @@ m 199,824 250,872`;
   $('cam').onclick = () => (cam = (cam + 1) % 3);
   function init3D() {
     const T = THREE,
-      ren = new T.WebGLRenderer({ canvas: $('road'), antialias: true }),
+      ren = new T.WebGLRenderer({ canvas: $('road'), antialias: false, powerPreference: 'high-performance' }),
       sc = new T.Scene(),
       cm = new T.PerspectiveCamera(65, 1, 1, 900);
     ren.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
@@ -2643,9 +2801,23 @@ m 199,824 250,872`;
       sc.add(o);
       return o;
     };
-    add(tg, tm);
+    { // terrain in tiles, so only the visible ground is drawn
+      const idx = tg.index.array, N = tg.parameters.widthSegments, TS = 20, v = new T.Vector3();
+      for (let tj = 0; tj < N; tj += TS)
+        for (let ti = 0; ti < N; ti += TS) {
+          const ix = [], box = new T.Box3(), g = new T.BufferGeometry();
+          for (let y = tj; y < Math.min(N, tj + TS); y++)
+            for (let x = ti; x < Math.min(N, ti + TS); x++)
+              for (let k = 0; k < 6; k++) ix.push(idx[(y * N + x) * 6 + k]);
+          for (const a in tg.attributes) g.setAttribute(a, tg.attributes[a]);
+          g.setIndex(ix);
+          for (const i of ix) box.expandByPoint(v.fromBufferAttribute(tg.attributes.position, i));
+          g.boundingSphere = box.getBoundingSphere(new T.Sphere());
+          add(g, tm);
+        }
+    }
     const water = tex('#2f86b4', ['#3c97c2', '#2777a3', '#6db6d3'], null, 160, 160);
-    add(new T.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new T.MeshPhongMaterial({ map: water, shininess: 70 }));
+    add(new T.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new T.MeshPhongMaterial({ map: water, shininess: 70 })).renderOrder = 1;
     const lanes = (n, mid) =>
       tex('#3d4046', ['#34373c', '#484b52'], (g, f) => {
         f('#eee', 8, 0, 4, 256);
@@ -2690,6 +2862,7 @@ m 199,824 250,872`;
         let q = batch.get(m);
         if (!q) batch.set(m, (q = { p: [], u: [] }));
         q.p.push(...a, ...b, ...c, ...a, ...c, ...d);
+        (q.k ||= []).push(quad.at);
         q.u.push(0, v0, u, v0, u, v1, 0, v0, u, v1, 0, v1);
       };
     for (const r of roads) {
@@ -2967,7 +3140,7 @@ m 199,824 250,872`;
           }
         }
       }
-    const bits = [];
+    const bits = [], lodB = [];
     const solid = [];
     for (const [x0, y0, w0, d0, an, fk] of [...D.b, ...FILL]) {
       let x = (x0 - 512) * SC,
@@ -2983,6 +3156,7 @@ m 199,824 250,872`;
           [w / 2, d / 2],
           [-w / 2, d / 2],
         ];
+      const at = (quad.at = []);
       {
         let gap, ux, uz, best = 60;
         const ci = Math.floor(x / 32), cj = Math.floor(z / 32);
@@ -3097,23 +3271,67 @@ m 199,824 250,872`;
         const bb = { x, z, c, s, w: w / 2 + 0.4, d: d / 2 + 0.4, top };
         addSolid(bb);
         if (!fk) blds.push(bb);
+        at.push(x, z); lodB.push([x, y, z, an, w, top, d, wm]);
       }
     }
     {
-      const o = new T.InstancedMesh(unit, mat(0xffffff), bits.length), q = new T.Object3D(), c = new T.Color();
-      bits.forEach(([at3, sx, sy, sz, col, ry], i) => {
+      quad.at = 0;
+      const q = new T.Object3D(), avg = new Map(), tone = (m) => {
+        if (!avg.has(m)) {
+          const p = m.map.image.getContext('2d').getImageData(0, 0, 256, 256).data, n = [0, 0, 0];
+          for (let i = 0; i < p.length; i += 4) for (let j = 0; j < 3; j++) n[j] += p[i + j];
+          avg.set(m, new T.Color(...n.map((v) => v / 65536 / 255)));
+        }
+        return avg.get(m);
+      };
+      cellInst(sc, unit, mat(0xffffff), lodB.map(([x, y, z, an, w, top, d, m]) => {
+        q.position.set(x, (y + top) / 2, z); q.scale.set(w, top - y, d); q.rotation.set(0, -an, 0); q.updateMatrix();
+        return { m: q.matrix.clone(), c: tone(m) };
+      }), 128, GFX.lod);
+      cellInst(sc, unit, mat(0xffffff), bits.map(([at3, sx, sy, sz, col, ry]) => {
         q.position.set(...at3); q.scale.set(sx, sy, sz); q.rotation.y = ry; q.updateMatrix();
-        o.setMatrixAt(i, q.matrix); o.setColorAt(i, c.set(col));
-      });
-      o.frustumCulled = false;
-      sc.add(o);
+        return { m: q.matrix.clone(), c: new T.Color(col) };
+      }), 96, 0, GFX.detail);
     }
-    for (const [m, q] of batch) {
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3));
-      g.setAttribute('uv', new T.Float32BufferAttribute(q.u, 2));
-      g.computeVertexNormals();
-      add(g, m);
+    {
+      const mats = [...batch.keys()], data = new Uint8Array(256 * 256 * 4 * mats.length), cells = new Map(), CS = 128;
+      mats.forEach((m, layer) => {
+        data.set(m.map.image.getContext('2d').getImageData(0, 0, 256, 256).data, layer * 256 * 256 * 4);
+        const q = batch.get(m), road = m.polygonOffset;
+        for (let i = 0, j = 0; i < q.p.length; i += 18, j += 12) {
+          const at = q.k[i / 18], bld = at?.length ? 1 : 0,
+            cx = Math.floor((bld ? at[0] : q.p[i]) / CS), cz = Math.floor((bld ? at[1] : q.p[i + 2]) / CS), k = [road, bld, cx, cz].join();
+          let c = cells.get(k);
+          if (!c) cells.set(k, (c = { road, bld, x: (cx + 0.5) * CS, z: (cz + 0.5) * CS, p: [], a: [] }));
+          for (let n = 0; n < 18; n++) c.p.push(q.p[i + n]);
+          for (let n = 0; n < 12; n += 2) c.a.push(q.u[j + n], q.u[j + n + 1], layer);
+        }
+      });
+      const arr = new T.DataTexture2DArray(data, 256, 256, mats.length);
+      arr.format = T.RGBAFormat; arr.wrapS = arr.wrapT = T.RepeatWrapping;
+      arr.magFilter = T.LinearFilter; arr.minFilter = T.LinearMipmapLinearFilter;
+      arr.generateMipmaps = true; arr.anisotropy = 4; arr.needsUpdate = true;
+      const atlas = (road) => {
+        const m = new T.MeshLambertMaterial({ side: 2 });
+        if (road) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        m.onBeforeCompile = (sh) => {
+          sh.uniforms.atlas = { value: arr };
+          sh.vertexShader = 'attribute vec3 auv;varying vec3 vA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=auv;');
+          sh.fragmentShader = 'precision highp sampler2DArray;uniform sampler2DArray atlas;varying vec3 vA;\n' +
+            sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor*=texture(atlas,vec3(vA.x,1.-vA.y,floor(vA.z+.5)));');
+        };
+        return m;
+      };
+      const roadMat = atlas(true), wallMat = atlas(false);
+      for (const c of cells.values()) {
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(c.p, 3));
+        g.setAttribute('auv', new T.Float32BufferAttribute(c.a, 3));
+        g.computeVertexNormals();
+        const o = add(g, c.road ? roadMat : wallMat);
+        o.matrixAutoUpdate = false;
+        if (c.bld) LODS.push({ o, x: c.x, z: c.z, h: CS / 2, min: 0, max: GFX.lod });
+      }
     }
     // trees
     const spots = [];
@@ -3130,19 +3348,34 @@ m 199,824 250,872`;
       )
         spots.push([x, z, 0.7 + rnd() * 0.7]);
     }
-    const tinst = (geo, m, list, dy) => {
-      const o = new T.InstancedMesh(geo, m, list.length),
-        d = new T.Object3D();
-      list.forEach(([x, z, s], i) => {
-        d.position.set(x, ground(x, z) + dy * s, z);
-        d.scale.setScalar(s);
-        d.updateMatrix();
-        o.setMatrixAt(i, d.matrix);
-      });
-      o.frustumCulled = false;
-      sc.add(o);
+    const far = [], stick = new T.Object3D(), pts = [];
+    for (const [a, b] of [[1, 0], [0, 1]]) { // far trees: two crossed flat cards
+      const L = [-a, 0.35, -b], R = [a, 0.35, b];
+      pts.push(...L, 0, 1, 0, ...R, ...L, ...R, 0, 0, 0);
+    }
+    const crown = new T.BufferGeometry();
+    crown.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
+    crown.computeVertexNormals();
+    const tinst = (geo, m, list, dy, tree) => {
+      cellInst(sc, geo, m, list.map(([x, z, s]) => {
+        stick.position.set(x, ground(x, z) + dy * s, z); stick.scale.setScalar(s); stick.updateMatrix();
+        return { m: stick.matrix.clone() };
+      }), 96, 0, tree ? GFX.tree : GFX.detail);
+      if (!tree) return;
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox, col = geo.attributes.color.array, c = new T.Color(0, 0, 0);
+      for (let i = 0; i < col.length; i += 3) { c.r += col[i]; c.g += col[i + 1]; c.b += col[i + 2]; }
+      c.multiplyScalar(3 / col.length);
+      const r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.38;
+      for (const [x, z, s] of list) {
+        stick.position.set(x, ground(x, z), z); stick.scale.set(r * s, bb.max.y * s, r * s); stick.updateMatrix();
+        far.push({ m: stick.matrix.clone(), c });
+      }
     };
+<<<<<<< HEAD
+=======
     
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
     const leaves = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
     const prop = (name) => {
       const u = Uint8Array.from(atob(FOREST[name][0]), (c) => c.charCodeAt(0)), c = atob(FOREST[name][1]), C = [], col = new T.Color();
@@ -3154,7 +3387,12 @@ m 199,824 250,872`;
       return g;
     };
     const trees = ['S_Pine1', 'S_Pine2', 'S_Bald1', 'S_Bald3', 'S_Pine2', 'S_Bald1', 'A_Pine2', 'A_Bald2'];
+<<<<<<< HEAD
+    [...new Set(trees)].forEach((n) => tinst(prop(n), leaves, spots.filter((q, i) => trees[i % trees.length] === n), 0, true));
+    cellInst(sc, crown, new T.MeshLambertMaterial({ side: T.DoubleSide }), far, 96, GFX.tree);
+=======
     trees.forEach((n, t) => tinst(prop(n), leaves, spots.filter((q, i) => i % trees.length === t), 0));
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
     // undergrowth beside some trunks
     [['Rock1', 13, 1], ['Rock2', 17, 1], ['Log', 29, 1], ['Grass4', 3, 2.5], ['Gras3', 4, 2]].forEach(([n, every, size], k) =>
       tinst(prop(n), leaves, spots.filter((q, i) => i % every === 1).map(([x, z, sc_]) => [x + 1.6 * Math.cos(k * 1.3), z + 1.6 * Math.sin(k * 1.3), sc_ * size]), 0));
@@ -3188,7 +3426,7 @@ m 199,824 250,872`;
     lmk(cyl(7, 7, 1), 0xb8b4aa, 441, 698, 0.5, 7);
     lmk(cyl(5.5, 5.5, 0.3), 0x49a6d4, 441, 698, 1.1);
     // PEDESTRIANS: jointed low-poly rig, drawn with one instanced mesh per body part
-    const COUNT = 110, people = [], parts = [],
+    const COUNT = GFX.peds, people = [], parts = [],
       pick = (a) => a[(Math.random() * a.length) | 0],
       block = (w, h, d, y = 0, z = 0, c = 1) => {
         const g = new T.BoxGeometry(w, h, d).toNonIndexed().translate(0, y, z);
@@ -3232,6 +3470,15 @@ m 199,824 250,872`;
     part(block(0.1, 0.34, 0.11, -0.17), (q) => q.elbow, (q) => q.skin);
     part(block(0.18, 0.45, 0.2, -0.21), (q) => q.leg, (q) => q.pants);
     part(join(block(0.15, 0.42, 0.16, -0.21), block(0.17, 0.11, 0.28, -0.44, 0.05, 0.25)), (q) => q.knee, (q) => q.pants);
+<<<<<<< HEAD
+    const lowp = new T.InstancedMesh(join(block(0.36, 0.9, 0.2, 0.45, 0, 0.35), block(0.5, 0.6, 0.25, 1.22), block(0.3, 0.3, 0.3, 1.67, 0, 0.8)),
+        new T.MeshLambertMaterial({ vertexColors: true }), people.length),
+      none = new T.Matrix4().makeScale(0, 0, 0);
+    people.forEach((q, i) => lowp.setColorAt(i, new T.Color(q.shirt)));
+    lowp.frustumCulled = false;
+    sc.add(lowp);
+=======
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
     // soft contact shadows. The road is drawn with a depth offset, so shadows need a stronger one to stay on top
     const blobTex = (round) => {
       const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -3247,10 +3494,18 @@ m 199,824 250,872`;
       '#include <project_vertex>\nmvPosition.xyz *= 1.0 - min(0.08, 1.5 / length(mvPosition.xyz)); gl_Position = projectionMatrix * mvPosition;'))), m);
     const blobMat = (round, opacity) => pull(new T.MeshBasicMaterial({ map: blobTex(round), transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
     const carShade = blobMat(false, 0.85);
+<<<<<<< HEAD
+    carShade.visible = !GFX.shadow;
+    const V3 = new T.Vector3(), INV = new T.Matrix4();
+    // lay a car's shadow on the ground under each of its points, so slopes and cambers cannot swallow it
+    const drape = (m) => {
+      if (!carShade.visible) return;
+=======
     carShade.visible = false;
     const V3 = new T.Vector3(), INV = new T.Matrix4();
     // lay a car's shadow on the ground under each of its points, so slopes and cambers cannot swallow it
     const drape = (m) => {
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
       m.g.updateMatrix(); INV.copy(m.g.matrix).invert();
       const a = m.shadow.geometry.attributes.position, b = m.flat;
       for (let i = 0; i < a.count; i++) {
@@ -3274,6 +3529,11 @@ m 199,824 250,872`;
         q.root.scale.setScalar(Math.hypot(q.x - s.x, q.z - s.z) < 150 ? q.size : 0);
         q.root.updateMatrixWorld(true);
       }
+<<<<<<< HEAD
+      people.forEach((q, i) => { q.far = Math.hypot(q.x - s.x, q.z - s.z) > GFX.car; lowp.setMatrixAt(i, q.far ? q.root.matrixWorld : none); });
+      lowp.instanceMatrix.needsUpdate = true;
+=======
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
       people.forEach((q, i) => {
         FOOT.position.set(q.x, Math.max(q.y, height(q.x, q.z, q.y)) + 0.12, q.z);
         FOOT.scale.setScalar(Math.hypot(q.x - s.x, q.z - s.z) < 90 ? q.size * 0.95 : 0);
@@ -3282,7 +3542,7 @@ m 199,824 250,872`;
       });
       feet.instanceMatrix.needsUpdate = true;
       for (const [o, list] of parts) {
-        list.forEach(([b], i) => o.setMatrixAt(i, b.matrixWorld));
+        list.forEach(([b, q], i) => o.setMatrixAt(i, q.far ? none : b.matrixWorld));
         o.instanceMatrix.needsUpdate = true;
       }
     };
@@ -3290,7 +3550,11 @@ m 199,824 250,872`;
     feet = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat(true, 0.75), people.length);
     feet.frustumCulled = false;
     feet.material.side = T.DoubleSide;
+<<<<<<< HEAD
+    feet.visible = !GFX.shadow;
+=======
     feet.visible = false;
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
     sc.add(feet);
     const lamps = lamps0();
     inst(lamps, new T.CylinderGeometry(0.1, 0.15, 6, 5), mat(0x555a60), (d, q) => d.position.set(q[0], q[2] + 3, q[1]));
@@ -3326,9 +3590,11 @@ m 199,824 250,872`;
       plate = label('34 TRB 34', '#f4f4f4');
     // PIXEL ART: draw the 3D scene small, add outlines and dithering, upscale with hard pixels
     const pixelArt = (ren) => {
-      const MODES = [256, 384, 512, 0];
-      let mode = 0;
-      addEventListener('keydown', (e) => { if (e.code === 'F2') { e.preventDefault(); mode = (mode + 1) % MODES.length; } });
+      const MODES = [64, 128, 256, 384, 512, 0];
+      let mode = 2;
+      try { const m = MODES.indexOf(+(localStorage.getItem('res') ?? 256)); if (m >= 0) mode = m; } catch (e) {}
+      window.nextRes = () => { mode = (mode + 1) % MODES.length; try { localStorage.setItem('res', MODES[mode]); } catch (e) {} };
+      addEventListener('keydown', (e) => { if (e.code === 'F2') { e.preventDefault(); window.nextRes(); } });
       const rt = new T.WebGLRenderTarget(4, 4, { minFilter: T.NearestFilter, magFilter: T.NearestFilter });
       rt.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
       const U = { tex: { value: rt.texture }, dep: { value: rt.depthTexture }, px: { value: new T.Vector2() }, off: { value: new T.Vector2() },
@@ -3341,7 +3607,7 @@ m 199,824 250,872`;
           float w(vec2 o){return 1.-texture2D(dep,v+o*px).x*k;}
           float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}
           void main(){
-            vec2 t=floor(gl_FragCoord.xy/n+off);   // low-res texel, slid by the leftover fraction
+            vec2 t=floor(gl_FragCoord.xy);   // one fragment per low-res texel
             v=(t+.5)*px;
             vec4 s4=texture2D(tex,v);
             vec3 c=s4.rgb;
@@ -3365,13 +3631,23 @@ m 199,824 250,872`;
             gl_FragColor=vec4(c*(1.-.6*edge),1.);
           }`,
       })));
+      const lowRT = new T.WebGLRenderTarget(4, 4, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false }), sc3 = new T.Scene();
+      sc3.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+        uniforms: { tex: { value: lowRT.texture }, px: U.px, off: U.off, n: U.n }, depthTest: false, depthWrite: false,
+        vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+        fragmentShader: 'uniform sampler2D tex;uniform vec2 px,off;uniform float n;void main(){gl_FragColor=texture2D(tex,(floor(gl_FragCoord.xy/n+off)+.5)*px);}',
+      })));
       return (scene, cam, hero) => {
         const cv = ren.domElement, q = Math.min(devicePixelRatio || 1, 2),
           OW = Math.round(cv.clientWidth * q), OH = Math.round(cv.clientHeight * q);
         if (cv.width !== OW || cv.height !== OH) ren.setDrawingBufferSize(OW, OH, 1);
         const n = MODES[mode] ? Math.max(1, Math.round(OH / MODES[mode])) : 1,
           W = Math.ceil(OW / n), H = Math.ceil(OH / n);
+<<<<<<< HEAD
+        if (rt.width !== W || rt.height !== H) { rt.setSize(W, H); lowRT.setSize(W, H); }
+=======
         if (rt.width !== W || rt.height !== H) rt.setSize(W, H);
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
         // where the player's car lands on the low-res grid
         cam.updateMatrixWorld();
         A.copy(hero.position); A.y += 0.7; A.project(cam);
@@ -3384,7 +3660,8 @@ m 199,824 250,872`;
         e[8] -= (2 * ox) / W; e[9] -= (2 * oy) / H;
         ren.setRenderTarget(rt); ren.render(scene, cam);
         e[8] = e8; e[9] = e9;
-        ren.setRenderTarget(null); ren.render(sc2, c2);
+        ren.setRenderTarget(lowRT); ren.render(sc2, c2);
+        ren.setRenderTarget(null); ren.render(sc3, c2);
       };
     };
 
@@ -3462,6 +3739,7 @@ m 199,824 250,872`;
       }));
       return (cache[k + color] = { parts, wheels, r });
     };
+    const loMat = new T.MeshLambertMaterial({ vertexColors: true, side: 2 });
     function car(k, color, mine) {
       const v = VEH[k], g = new T.Group(), body = new T.Group(),
         tail = new T.MeshBasicMaterial({ color: 0x801c18, side: T.DoubleSide }),
@@ -3494,11 +3772,31 @@ m 199,824 250,872`;
         wheels.push(spin);
         if (q.f) front.push(pv);
       }
+<<<<<<< HEAD
+      if (!m.lo) { // far cars: body, windows, roof, wheel block
+        const paint = new T.Color(mine ? color : v.paint ?? color), dark = new T.Color(0x1d2229), P = [], N = [], C = [];
+        for (const [bw, bh, bl, y, z, c] of [[w, 0.33, L, 0.42, 0, paint], [w * 0.88, 0.34, L * 0.5, 0.72, L * 0.06, dark],
+          [w * 0.9, 0.08, L * 0.42, 0.93, L * 0.06, paint], [w * 1.02, 0.26, L * 0.7, 0.15, 0, dark]]) {
+          const a = new T.BoxGeometry(bw, bh * v.h, bl).toNonIndexed().translate(0, y * v.h, z).attributes;
+          P.push(...a.position.array); N.push(...a.normal.array);
+          for (let i = 0; i < a.position.count; i++) C.push(c.r, c.g, c.b);
+        }
+        m.lo = new T.BufferGeometry();
+        for (const [name, data] of [['position', P], ['normal', N], ['color', C]]) m.lo.setAttribute(name, new T.Float32BufferAttribute(data, 3));
+      }
+      const lo = mesh(m.lo, loMat, 0, 0, 0, g);
+      lo.visible = false;
+=======
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
       const fl = new T.Group();
       fl.visible = false;
       body.add(fl);
       sc.add(g);
+<<<<<<< HEAD
+      return { g, body, tail, wheels, front, fl, shadow, flat, r: m.r, lo, pivots: wheels.map((w) => w.parent) };
+=======
       return { g, body, tail, wheels, front, fl, shadow, flat, r: m.r };
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
     }
     const me = car(VK, paintOf(VK), !!PAINT[VK]),
       others = cars.map((c, i) =>
@@ -3569,18 +3867,32 @@ m 199,824 250,872`;
     (me.rig ||= exhaustRig(me)).update(s, dt, me.g.visible);
     t.others.forEach((m, i) => {
       const o = cars[i];
+      const far = Math.hypot(o.x - s.x, o.z - s.z);
+      m.g.visible = far < GFX.seen;
+      if (!m.g.visible) return;
+      const lod = far > GFX.car;
+      m.lo.visible = lod;
+      m.body.visible = m.shadow.visible = !lod;
+      for (const p of m.pivots) p.visible = !lod;
       const ox = Math.sin(o.th) * 2,
         oz = -Math.cos(o.th) * 2;
       m.g.position.set(o.x, height(o.x, o.z, o.y) + 0.04, o.z);
       m.g.rotation.order = 'YXZ';
       m.g.rotation.y = -o.th;
       m.g.rotation.x = Math.atan((height(o.x + ox, o.z + oz, o.y) - height(o.x - ox, o.z - oz, o.y)) / 4);
+<<<<<<< HEAD
+      m.g.position.y += o.h || 0;
+      m.body.rotation.z = o.h > 0 ? cl(o.spin * o.h * 0.25, -1, 1) : m.body.rotation.z * 0.9;
+      if (far < 50) t.drape(m);
+      if (!lod) m.wheels.forEach((w) => (w.rotation.x -= Math.max(-0.22, Math.min(0.22, (o.v / m.r) * dt))));
+=======
       const far = Math.hypot(o.x - s.x, o.z - s.z);
       m.g.position.y += o.h || 0;
       m.body.rotation.z = o.h > 0 ? cl(o.spin * o.h * 0.25, -1, 1) : m.body.rotation.z * 0.9;
       m.g.visible = far < 300;
       if (far < 130) t.drape(m);
       if (m.g.visible) m.wheels.forEach((w) => (w.rotation.x -= Math.max(-0.22, Math.min(0.22, (o.v / m.r) * dt))));
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
     });
     t.peds(s, dt);
     draw3(t);
@@ -3619,10 +3931,12 @@ m 199,824 250,872`;
         cm.updateProjectionMatrix();
       }
     }
+    lodUpdate(cm.position.x, cm.position.z);
     arcShake?.(cm);
     nightFx(t, dt);
     sunShadow(t);
     t.px(t.sc, cm, t.me.g);
+    if ((t.fr = (t.fr | 0) + 1) % 3) return; // minimap and text at a third of the frame rate
     const [x, mw, mh] = fit($('map'));
     if (!t.mini) {
       const c = (t.mini = document.createElement('canvas'));
@@ -3681,7 +3995,8 @@ m 199,824 250,872`;
     x.fill();
     x.restore();
 
-    $('hud').textContent = HUD(s);
+    const line = ((window.WP && gpsPath.len ? '◆ ' + Math.round(gpsPath.len) + ' m\n' : '') + HUD(s)).trim();
+    if (line !== t.hud) $('hud').textContent = t.hud = line;
     ;
   }
   function dash() {
@@ -4281,7 +4596,11 @@ m 199,824 250,872`;
     else if (a === 'pause') setPause(!paused);
     else if (a === 'cam') $('cam').click();
     else if (a === 'fix') unstick();
+<<<<<<< HEAD
+    else if (a === 'map') setPause(true);
+=======
     else if (a === 'map') $('map').classList.toggle('big');
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
   }
   function key(e, v) {
     if (v && (open || padXY())) return;
@@ -4548,14 +4867,16 @@ m 199,824 250,872`;
         mesh = (g, m, p = t.sc) => { const o = new T.Mesh(g, m); p.add(o); return o; },
         mats = [paint(0xff2222), paint(0xff2222)],
         line = new T.BoxGeometry(6, 0.05, 0.5), lamp = new T.SphereGeometry(0.35, 8, 6);
+      const lines = new T.Group(); t.sc.add(lines);
       for (const n of lights)
         for (const k of n.n) {
           const th = Math.atan2(ND[k].x - n.x, n.z - ND[k].z), m = mats[axis(th)],
             px = n.x + Math.sin(th) * 8, pz = n.z - Math.cos(th) * 8;
-          const stripe = mesh(line, m);
+          const stripe = mesh(line, m, lines);
           stripe.position.set(px, n.y + 0.15, pz);
           stripe.rotation.y = -th;
         }
+      fuse(lines);
       const mark = mesh(new T.CylinderGeometry(3, 3, 10, 20, 1, true),
         new T.MeshBasicMaterial({ color: 0xffd000, transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false }));
       X3 = { mats, mark };
@@ -4603,6 +4924,16 @@ m 199,824 250,872`;
   const setBox = po.appendChild(document.createElement('div'));
   setBox.className = 'set';
   setBox.append($('snd'), $('esp'), $('mode'), puffBtn, $('cam'));
+<<<<<<< HEAD
+  window.gfxBtn = button('', () => {
+    try { localStorage.setItem('gfx', { low: 'med', med: 'high', high: 'low' }[GFX.name]); } catch (e) {}
+    location.reload();
+  }, setBox);
+  gfxBtn.textContent = gfxBtn.dataset.name = tx('Grafik: ', 'Graphics: ') + { low: tx('düşük', 'low'), med: tx('orta', 'medium'), high: tx('yüksek', 'high') }[GFX.name];
+  const resText = () => { let r = '256'; try { r = localStorage.getItem('res') ?? r; } catch (e) {} return tx('Çözünürlük: ', 'Resolution: ') + (r === '0' ? tx('tam', 'native') : r); };
+  const resBtn = button(resText(), () => { window.nextRes?.(); resBtn.textContent = resText(); }, setBox);
+=======
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
   $('cam').textContent = tx('Kamera değiştir', 'Change camera');
   $('snd').addEventListener('click', () => paused && au?.c.suspend());
   for (const k of ['vol', 'sens']) {
@@ -4621,9 +4952,13 @@ m 199,824 250,872`;
   };
   button(tx('English', 'Türkçe'), () => { save('lang', EN ? 'tr' : 'en'); location.reload(); }, po);
   button(tx('Geri', 'Back'), () => openMain(), po);
+<<<<<<< HEAD
+  $('map').onclick = () => setPause(true);
+=======
   button('', () => setPause(true), $('top'));
   $('top').lastElementChild.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
   $('top').lastElementChild.setAttribute('aria-label', tx('Menü', 'Menu'));
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
   if (EN) {
     const DICT = Object.entries({
       'Motoru tak ve sür': 'Fit engine and drive', 'Turbo boyutu': 'Turbo size', Besleme: 'Aspiration', Atmosferik: 'Naturally aspirated',
@@ -4660,9 +4995,99 @@ m 199,824 250,872`;
   const first = item(tx('Devam et', 'Resume'), play());
   item(tx('Ayarlar', 'Settings'), () => { tm.style.display = 'none'; po.style.display = 'flex'; });
   item(tx('Yola dön', 'Back to road'), play(unstick));
+<<<<<<< HEAD
+  // GTA-style pause map: focus starts on the buttons, "Map" hands the controls to the map
+  const showMap = (() => {
+    const pm = tm.insertBefore(document.createElement('canvas'), tmBox), bar = tm.appendChild(document.createElement('div')), pts = new Map();
+    pm.id = 'pm'; bar.id = 'mbar';
+    let mz = 3, cu = 0.5, cv = 0.5, on = false, last = 0, tap = null, sel = -1, name = '';
+    const span = () => Math.min(pm.clientWidth, pm.clientHeight) * mz, lim = (v) => Math.max(0, Math.min(1, v)),
+      world = (u) => (u - 0.5) * 1024 * SC, frac = (x) => x / SC / 1024 + 0.5;
+    const draw = () => {
+      if (!T3?.mini) return;
+      const [x, w, h] = fit(pm), n = span();
+      x.fillStyle = '#5f9fd0'; x.fillRect(0, 0, w, h);
+      x.save(); x.translate(w / 2 - cu * n, h / 2 - cv * n);
+      x.drawImage(T3.mini, 0, 0, n, n);
+      arcMap?.(x, 0, 0, 0, n, n);
+      x.translate(frac(S.x) * n, frac(S.z) * n); x.rotate(S.th);
+      x.fillStyle = '#fff'; x.strokeStyle = '#111'; x.lineWidth = 2;
+      x.beginPath(); x.moveTo(0, -11); x.lineTo(8, 9); x.lineTo(0, 4); x.lineTo(-8, 9); x.closePath(); x.fill(); x.stroke();
+      x.restore();
+      if (!on) return;
+      x.strokeStyle = '#111'; x.lineWidth = 2; x.beginPath(); x.arc(w / 2, h / 2, 11, 0, 7);
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(w / 2 + a * 11, h / 2 + b * 11); x.lineTo(w / 2 + a * 22, h / 2 + b * 22); }
+      x.stroke();
+    };
+    const hint = () => {
+      bar.textContent = (name ? name + '\n' : '') + (document.body.classList.contains('padin')
+        ? tx('Sol çubuk: gez · LT/RT: yakınlaş · A: işaret koy/kaldır · LB/RB: mekânlar · Y: arabam · B: geri', 'Left stick: move · LT/RT: zoom · A: set/remove waypoint · LB/RB: places · Y: my car · B: back')
+        : tx('Sürükle: gez · Dokun: işaret · Geri için buraya dokun', 'Drag: move · Tap: waypoint · Tap here to go back'));
+    };
+    const zoom = (f) => { mz = Math.max(1, Math.min(8, mz * f)); draw(); };
+    const centre = () => { cu = frac(S.x); cv = frac(S.z); name = ''; };
+    const setMode = (v) => { on = v; last = performance.now(); name = ''; tm.classList.toggle('mapon', v); hint(); draw(); };
+    const pin = (u, v) => { // the same spot again removes it
+      const o = window.WP, x = world(u), z = world(v);
+      window.WP = o && Math.hypot(o.x - x, o.z - z) / SC / 1024 * span() < 18 ? null : { x, z, k: '◆', c: '#c026d3' };
+      draw();
+    };
+    const mapBtn = item(tx('Harita', 'Map'), () => setMode(true));
+    tmBox.insertBefore(mapBtn, first.nextSibling);
+    bar.onclick = () => setMode(false);
+    pm.onpointerdown = (e) => {
+      pm.setPointerCapture(e.pointerId);
+      tap = pts.size ? null : [e.clientX, e.clientY];
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+    };
+    pm.onpointermove = (e) => {
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 8) tap = null;
+      const o = [...pts].find(([i]) => i !== e.pointerId)?.[1], now = [e.clientX, e.clientY], gap = (a) => Math.hypot(a[0] - o[0], a[1] - o[1]) || 1;
+      pts.set(e.pointerId, now);
+      if (o) return zoom(gap(now) / gap(p));
+      cu = lim(cu - (now[0] - p[0]) / span()); cv = lim(cv - (now[1] - p[1]) / span());
+      draw();
+    };
+    pm.onpointerup = (e) => {
+      pts.delete(e.pointerId);
+      if (tap) pin(cu + (e.offsetX - pm.clientWidth / 2) / span(), cv + (e.offsetY - pm.clientHeight / 2) / span());
+      tap = null;
+    };
+    pm.onpointercancel = (e) => { pts.delete(e.pointerId); tap = null; };
+    pm.onwheel = (e) => zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2);
+    // called by the controller poll; true while the map owns the controller
+    window.mapPad = (p, hit) => {
+      if (!on) return false;
+      if (hit(1)) { setMode(false); return true; }
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const ax = (i) => (Math.abs(p.axes[i] || 0) > 0.18 ? p.axes[i] : 0), val = (i) => p.buttons[i]?.value || 0,
+        x = ax(0) + val(15) - val(14), y = ax(1) + val(13) - val(12), f = val(7) - val(6) - ax(3);
+      if (hit(3)) centre();
+      const list = window.PLACES || [];
+      if ((hit(4) || hit(5)) && list.length) {
+        sel = (sel + (hit(5) ? 1 : -1) + list.length) % list.length;
+        const o = list[sel];
+        cu = frac(o.x); cv = frac(o.z); mz = Math.max(mz, 4); name = o.name || o.k; hint();
+      }
+      if (x || y) { cu = lim(cu + (x * dt * 500) / span()); cv = lim(cv + (y * dt * 500) / span()); }
+      if (f) mz = Math.max(1, Math.min(8, mz * Math.exp(f * dt * 1.8)));
+      if (hit(0)) pin(cu, cv);
+      else if (x || y || f || hit(3) || hit(4) || hit(5)) draw();
+      return true;
+    };
+    return () => { centre(); setMode(false); };
+  })();
+  const openMain = () => {
+    tmHead.innerHTML = '<span>' + tx('Menü', 'Menu') + '</span><b>' + money() + '</b>';
+    po.style.display = 'none'; tm.style.display = 'flex'; first.focus(); showMap();
+=======
   const openMain = () => {
     tmHead.innerHTML = '<span>' + tx('Menü', 'Menu') + '</span><b>' + money() + '</b>';
     po.style.display = 'none'; tm.style.display = 'flex'; first.focus();
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
   };
   const cashTip = document.body.appendChild(document.createElement('div'));
   cashTip.id = 'cash';
@@ -4777,15 +5202,22 @@ m 199,824 250,872`;
         head++;
       },
       update(dt) {
+        let any = false;
         for (let i = 0; i < FX.PUFFS; i++) {
           if (life[i] <= 0) continue;
+          any = true;
           life[i] -= dt;
           age[i] = Math.min(1, 1 - life[i] / 1.4);
           vel[i * 3 + 1] -= grav * dt;
           for (let k = 0; k < 3; k++) pos[i * 3 + k] += vel[i * 3 + k] * dt;
           if (life[i] <= 0) pos[i * 3 + 1] = -999;
         }
+<<<<<<< HEAD
+        points.visible = any;
+        if (any) geo.attributes.position.needsUpdate = geo.attributes.age.needsUpdate = true;
+=======
         geo.attributes.position.needsUpdate = geo.attributes.age.needsUpdate = true;
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
       },
     };
   }
@@ -5019,6 +5451,19 @@ m 199,824 250,872`;
     })());
     const W = (px, py) => [(px - 512) * 2.2, (py - 512) * 2.2]; // map pixel -> metres
     const list = [];
+<<<<<<< HEAD
+    const hull = (hi) => { // far boats: pointed prism in the boat's average colour
+      hi.computeBoundingBox();
+      const { min: a, max: b } = hi.boundingBox, nose = a.z + (b.z - a.z) * 0.3,
+        shape = new THREE.Shape([[a.x, -b.z], [b.x, -b.z], [b.x, -nose], [(a.x + b.x) / 2, -a.z], [a.x, -nose]].map(([x, y]) => new THREE.Vector2(x, y))),
+        g = new THREE.ExtrudeGeometry(shape, { depth: (b.y - a.y) * 0.4, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, a.y, 0),
+        col = hi.attributes.color, c = [0, 0, 0];
+      for (let i = 0; i < col.count; i++) { c[0] += col.getX(i); c[1] += col.getY(i); c[2] += col.getZ(i); }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count).fill(c.map((v) => v / col.count)).flat(), 3));
+      return g;
+    };
+=======
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
     const add = (kind, scale, paint, path) => {
       const m = new THREE.Mesh(geometry(kind, paint), mat);
       m.scale.setScalar(scale);
@@ -5128,6 +5573,12 @@ m 199,824 250,872`;
           const far = Math.hypot(b.x - s.x, b.z - s.z);
           b.m.visible = far < 600;
           if (!b.m.visible) continue;
+<<<<<<< HEAD
+          b.hi ||= b.m.geometry;
+          b.low ||= hull(b.hi);
+          b.m.geometry = far > GFX.lod ? b.low : b.hi;
+=======
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
           b.pool.visible = night > 0.05;
           for (const o of b.lights) {
             o.visible = night > 0.05;
@@ -5191,13 +5642,14 @@ m 199,824 250,872`;
     }
     geo.setAttribute('position', new T.Float32BufferAttribute(v, 3));
     geo.setAttribute('normal', new T.Float32BufferAttribute(n, 3));
-    const N = FX.SIDE,
+    const N = GFX.grass,
       mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color: 0x6a9e42, side: T.DoubleSide }), N * N);
     mesh.frustumCulled = false;
     scene.add(mesh);
     const slots = Array.from({ length: N * N }, () => ({})),
       pressed = new Map(),
       o = new T.Object3D();
+    let lx, lz, skip = 0;
     const hash = (a, b) => {
       const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
       return s - Math.floor(s);
@@ -5213,6 +5665,8 @@ m 199,824 250,872`;
         const cx = Math.round(x / FX.GAP),
           cz = Math.round(z / FX.GAP),
           now = performance.now();
+        if (cx === lx && cz === lz && ++skip % 6) return;
+        lx = cx; lz = cz;
         let dirty = false;
         for (let k = 0; k < N * N; k++) {
           const slot = slots[k],
@@ -5720,11 +6174,12 @@ const clearTrees = () => {
     const build3D = () => {
       dispose(); shops = new T.Group(); T3.sc.add(shops);
       for (const o of LOC) {
-        if (o.k !== 'R') { building(o); continue; }
+        if (o.k !== 'R') { building(o); fuse(shops.children[shops.children.length - 1], true); continue; }
         o.coin = makeStar(); o.coin.m.position.set(o.x, o.y, o.z); o.coin.m.scale.setScalar(1.6);
       }
       clearTrees();
       street();
+      fuse(shops, true);
       fence = new T.Mesh(new T.CylinderGeometry(R, R, 3, 64, 1, true),
         new T.MeshBasicMaterial({ color: 0xff8a00, transparent: true, opacity: 0.3, side: T.DoubleSide, depthWrite: false }));
       fence.visible = false; T3.sc.add(fence);
@@ -5867,7 +6322,15 @@ const clearTrees = () => {
       }
     };
     arcMap = (x, u, v, z, mw, mh) => {
-      for (const o of LOC) {
+      window.PLACES = LOC;
+      if (window.WP && Math.hypot(window.WP.x - S.x, window.WP.z - S.z) < 15) window.WP = null; // arrived
+      const path = gpsPath();
+      if (path) {
+        x.save(); x.beginPath();
+        for (const q of path) x.lineTo(mw ? ((q.x / SC + 512) / 1024) * mw : q.x / SC + 512 - u, mw ? ((q.z / SC + 512) / 1024) * mh : q.z / SC + 512 - v);
+        x.strokeStyle = '#c026d3'; x.lineWidth = mw ? 5 : 4.5 / z; x.lineJoin = x.lineCap = 'round'; x.stroke(); x.restore();
+      }
+      for (const o of window.WP ? [...LOC, window.WP] : LOC) {
         let a, b, r = 7, f = 1;
         if (mw) { a = ((o.x / SC + 512) / 1024) * mw; b = ((o.z / SC + 512) / 1024) * mh; }
         else {
@@ -6108,6 +6571,10 @@ body.mir #acts{right:auto;left:calc(12px + env(safe-area-inset-left,0px));transf
         if (i >= 0 && wait[1] === 'b') assign(i);
         return;
       }
+<<<<<<< HEAD
+      if (menu === tm && !hit(BIND.pause.b) && window.mapPad?.(p, hit)) return;
+=======
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
       const els = [...menu.querySelectorAll('button,select,input')].filter((e) => !e.disabled && e.getClientRects().length);
       if (!els.length) return;
       if (!els.includes(focused)) mark(els[Math.min(at, els.length - 1)]);
@@ -6175,7 +6642,11 @@ body.mir #acts{right:auto;left:calc(12px + env(safe-area-inset-left,0px));transf
     }
   })();
 
+<<<<<<< HEAD
+  let acc = 0, frame = 0, fps = 60;
+=======
   let acc = 0;
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
   (function loop(now) {
     requestAnimationFrame(loop); // first, so an error in one frame cannot freeze the game
     const el = Math.min(0.25, Math.max(0, ((now || last) - last) / 1000));
@@ -6190,7 +6661,11 @@ body.mir #acts{right:auto;left:calc(12px + env(safe-area-inset-left,0px));transf
     } else {
       acc += el;
       while (acc >= H) {
+<<<<<<< HEAD
+        acc = Math.min(acc, 0.1); // no physics pile-up on a slow frame
+=======
         acc = Math.min(acc, 0.25);
+>>>>>>> 0d36510de0e142feef11d635a2f1603b3ac0110b
         savePrevious();
         step(H);
         acc -= H;
@@ -6201,7 +6676,9 @@ body.mir #acts{right:auto;left:calc(12px + env(safe-area-inset-left,0px));transf
         road(el);
       });
       dash();
-      dyno();
+      frame++;
+      if (el) fps += (1 / el - fps) * 0.05;
+      if (!(frame % 30) && window.gfxBtn) gfxBtn.textContent = gfxBtn.dataset.name + ' · ' + Math.round(fps) + ' fps';
     }
   })();
   document.addEventListener('visibilitychange', () => {
